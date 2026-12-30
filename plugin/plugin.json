@@ -1,0 +1,239 @@
+{
+  "id": "multi-lyrics",
+  "name": "Multi Lyrics",
+  "version": "1.7.0",
+  "api": 1,
+  "entry": {
+    "script": {
+      "path": "main.py",
+      "interpreter": "python3"
+    }
+  },
+  "meta": {
+    "author": "Multi Lyrics contributors",
+    "description": "Finds synced lyrics in LRCLIB, NetEase, QQ Music and Kugou, in the order you choose, and checks that they belong to your recording. Fills whole folders with .lrc files from its own panel. It runs unconfined because it saves .lrc files beside your music.",
+    "license": "MIT"
+  },
+  "capabilities": {
+    "source": {
+      "label": "Multi Lyrics",
+      "actions": [
+        {
+          "id": "scan",
+          "label": "Find lyrics for a folder...",
+          "on": [
+            "source",
+            "node"
+          ],
+          "params": {
+            "type": "object",
+            "properties": {
+              "subfolders": {
+                "type": "boolean",
+                "title": "Include subfolders",
+                "default": true
+              },
+              "replace_unsynced": {
+                "type": "boolean",
+                "title": "Replace .lrc files that have no timings",
+                "description": "The old file is backed up first. A .lrc with timings is never replaced.",
+                "default": true
+              },
+              "embedded": {
+                "type": "boolean",
+                "title": "Use synced lyrics already inside the song",
+                "description": "Copies them to a .lrc file, unless a service clearly says otherwise. Then you choose.",
+                "default": true
+              },
+              "dry_run": {
+                "type": "boolean",
+                "title": "Only report, save nothing",
+                "default": false
+              }
+            }
+          },
+          "when": "folder"
+        },
+        {
+          "id": "order",
+          "label": "Order of the services...",
+          "on": [
+            "source"
+          ],
+          "params": {
+            "type": "object",
+            "properties": {
+              "first": {
+                "type": "string",
+                "format": "options",
+                "title": "First",
+                "description": "The first one whose lyrics clearly match your song wins. None turns a place off."
+              },
+              "second": {
+                "type": "string",
+                "format": "options",
+                "title": "Second"
+              },
+              "third": {
+                "type": "string",
+                "format": "options",
+                "title": "Third"
+              },
+              "fourth": {
+                "type": "string",
+                "format": "options",
+                "title": "Fourth"
+              }
+            }
+          }
+        },
+        {
+          "id": "test",
+          "label": "Test the services",
+          "on": [
+            "source"
+          ]
+        },
+        {
+          "id": "save",
+          "label": "Save these lyrics",
+          "on": [
+            "node",
+            "track"
+          ],
+          "when": "sheet"
+        },
+        {
+          "id": "musixmatch_name",
+          "label": "Search Musixmatch for a song...",
+          "on": [
+            "source"
+          ],
+          "params": {
+            "type": "object",
+            "properties": {
+              "song": {
+                "type": "string",
+                "title": "Song and artist",
+                "description": "Opens Musixmatch in your browser. It doesn't let other programs download its lyrics, so it can't be one of the services in the order."
+              }
+            }
+          }
+        },
+        {
+          "id": "musixmatch",
+          "label": "Search Musixmatch",
+          "on": [
+            "node",
+            "track"
+          ],
+          "when": "lookup"
+        },
+        {
+          "id": "reject",
+          "label": "None of the lyrics is right",
+          "on": [
+            "node"
+          ],
+          "when": "unsure"
+        },
+        {
+          "id": "forget",
+          "label": "Take the folder off this list",
+          "on": [
+            "node"
+          ],
+          "when": "kept"
+        }
+      ]
+    },
+    "providers": {
+      "lyrics": true
+    },
+    "unconfined": true
+  },
+  "programs": [],
+  "config_schema": {
+    "type": "object",
+    "properties": {
+      "word_by_word": {
+        "type": "boolean",
+        "title": "Accept word-by-word lyrics",
+        "description": "Off: every line has one time, which all players read. On: karaoke-style lyrics, with a time for each word, are kept when there's nothing else. Many Android players can't read those."
+      }
+    }
+  },
+  "translations": {
+    "es": {
+      "config": {
+        "word_by_word": {
+          "title": "Aceptar letras palabra por palabra",
+          "description": "Apagado: cada línea tiene un solo tiempo, y así la leen todos los reproductores. Encendido: si no hay otra, se guarda una letra tipo karaoke, con un tiempo por palabra. Muchos reproductores de Android no la leen."
+        }
+      },
+      "actions": {
+        "scan": {
+          "label": "Buscar letras de una carpeta...",
+          "params": {
+            "subfolders": {
+              "title": "Incluir subcarpetas"
+            },
+            "replace_unsynced": {
+              "title": "Reemplazar los .lrc que no tienen tiempos",
+              "description": "Antes se guarda una copia. Un .lrc con tiempos nunca se reemplaza."
+            },
+            "embedded": {
+              "title": "Usar la letra sincronizada que ya trae la canción",
+              "description": "La copia a un archivo .lrc, salvo que un motor la contradiga con claridad. Entonces eliges tú."
+            },
+            "dry_run": {
+              "title": "Solo informar, sin guardar nada"
+            }
+          }
+        },
+        "order": {
+          "label": "Orden de los motores...",
+          "params": {
+            "first": {
+              "title": "Primero",
+              "description": "Gana el primero cuya letra corresponda con seguridad a tu canción. Ninguno deja libre ese puesto."
+            },
+            "second": {
+              "title": "Segundo"
+            },
+            "third": {
+              "title": "Tercero"
+            },
+            "fourth": {
+              "title": "Cuarto"
+            }
+          }
+        },
+        "test": {
+          "label": "Probar los motores"
+        },
+        "save": {
+          "label": "Guardar esta letra"
+        },
+        "reject": {
+          "label": "Ninguna letra corresponde"
+        },
+        "forget": {
+          "label": "Quitar la carpeta de esta lista"
+        },
+        "musixmatch": {
+          "label": "Buscar en Musixmatch"
+        },
+        "musixmatch_name": {
+          "label": "Buscar una canción en Musixmatch...",
+          "params": {
+            "song": {
+              "title": "Canción y artista",
+              "description": "Abre Musixmatch en tu navegador. No permite que otros programas descarguen sus letras, así que no puede estar en el orden de los motores."
+            }
+          }
+        }
+      }
+    }
+  }
+}
