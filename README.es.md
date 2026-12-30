@@ -22,13 +22,33 @@ Necesitas rox 2.5 o posterior y Python 3.9 o posterior.
 1. Descarga [`multi-lyrics.roxp`](https://github.com/diegustmh-coder/rox-multi-lyrics/raw/main/dist/multi-lyrics.roxp).
 2. En rox, abre Settings > Plugins, activa Enable Plugins, pulsa Install y elige el archivo.
 3. Activa el plugin y después su interruptor Lyrics.
-4. Opcional: apaga LRCLIB en Settings > Providers. Rox también lo consulta por su cuenta, y esa copia puede traer tiempos por palabra.
+4. Abre [la ventana de Multi Lyrics](#abrir-la-ventana-de-multi-lyrics) y activa [la letra en el panel Lyrics](#ver-la-letra-mientras-suena-la-canción).
+5. Opcional: apaga LRCLIB en Settings > Providers. Rox también lo consulta por su cuenta, y esa copia puede traer tiempos por palabra.
 
 El plugin funciona **sin confinar** (unconfined), fuera del sandbox de rox, porque el sandbox no permite guardar `.lrc` junto a tu música. Solo escribe `.lrc` en la carpeta que indiques, y sus informes y copias en la carpeta de datos de rox.
 
-## Usar
+Al instalar una versión nueva, rox apaga el plugin. Vuelve a encenderlo en Settings > Plugins.
 
-Abre el panel desde el menú de rox: Ventana > Ventana nueva desde un panel > Plugins > Multi Lyrics. En rox 2.5.2 para Windows, añadirlo a la ventana principal desde el menú Paneles cerró rox, así que allí usa la ventana aparte.
+## Abrir la ventana de Multi Lyrics
+
+En el menú de rox: **Window > New Window from Panel > Plugins > Multi Lyrics** (en español, Ventana > Ventana nueva desde un panel).
+
+¿La prefieres como pestaña, junto a Library y Playlists? En rox 2.5.2 para Windows, añadirla desde el menú Paneles cerró rox. Un agente de IA puede ponerla con rox cerrado: los pasos están en [AGENTS.md](AGENTS.md#optional-put-the-panel-in-a-tab).
+
+## Ver la letra mientras suena la canción
+
+1. En **Settings > Plugins**, enciende **Multi Lyrics** y su interruptor **Lyrics**.
+2. En **Settings > Providers**, sección **Lyrics**, enciende **Look Up When a Track Starts** (en español, Buscar al empezar una pista). **Sin esto el panel dirá siempre «No lyrics»**, aunque la canción tenga su `.lrc`.
+3. Abre la pestaña **Lyrics** de rox.
+4. En Multi Lyrics, abre **Already have lyrics**, luego una canción, y haz doble clic en la primera fila.
+
+La primera vez tarda unos 2 segundos. La línea que suena se marca, y al hacer clic en otra la canción salta ahí.
+
+![La letra en el panel Lyrics, a la izquierda, y Multi Lyrics a la derecha](docs/images/panel-lyrics.png)
+
+Con esa opción encendida, rox también busca y guarda por su cuenta letras para las canciones de tu biblioteca que no tengan. Si escuchas línea por línea, la línea se marca en la lista de Multi Lyrics y el panel Lyrics queda vacío.
+
+## Usar
 
 Haz clic derecho en una parte vacía del panel para ver su menú:
 
@@ -49,15 +69,36 @@ Haz clic derecho en una parte vacía del panel para ver su menú:
    ![La línea que suena aparece resaltada](docs/images/lines.png)
 4. Si es la correcta, haz clic derecho en cualquier línea y elige **Guardar esta letra**.
 
-Las dudosas de la última búsqueda esperan en **Requieren que elijas**. Las que ningún motor tiene están en **Sin encontrar**: haz doble clic en una para oírla. Una lista que ya está en pantalla muestra los cambios al volver a abrirla.
+Si la canción ya tiene letra, sale primero **Tu letra guardada** y debajo las demás, por si la tuya está mal. Al guardar otra se hace antes una copia.
 
-Las capturas son de las versiones 1.4 y 1.6, con rox en inglés; la página inicial tiene ahora una fila más, **Canción que suena ahora**. Las letras salen difuminadas porque pertenecen a sus dueños.
+Las canciones con letra están en **Ya tienen letra**. Las dudosas de la última búsqueda esperan en **Requieren que elijas**. Las que ningún motor tiene están en **Sin encontrar**: haz doble clic en una para oírla. Una lista que ya está en pantalla muestra los cambios al volver a abrirla.
+
+La mayoría de las capturas son de las versiones 1.4 y 1.6, con rox en inglés. Desde entonces la página inicial tiene la fila **Canción que suena ahora**, y las letras guardadas están todas en **Ya tienen letra**. Las letras salen difuminadas porque pertenecen a sus dueños.
 
 En Settings > Plugins eliges si aceptas letras palabra por palabra.
 
-## Canciones que nadie tiene
 
-Abre una canción en el panel, o busca su nombre, y pulsa **Buscar en Musixmatch**. También está en el menú del panel y en el clic derecho de cada canción. Se abre la búsqueda en la web de Musixmatch, donde compruebas si la letra corresponde. El plugin nunca consulta Musixmatch ni copia nada de allí: Musixmatch no lo permite sin licencia.
+
+## Canciones que nadie tiene: Musixmatch
+
+El plugin no consulta Musixmatch: solo te abre su búsqueda. Para guardar una letra que estás viendo allí hay un script aparte para el navegador, [`musixmatch-guardar-lrc.user.js`](extras/musixmatch-guardar-lrc.user.js).
+
+### Instalar el script, una sola vez
+
+1. Instala [Tampermonkey](https://www.tampermonkey.net/) en tu navegador.
+2. En Chrome, haz clic derecho en su icono, elige **Administrar extensión** y activa **Permitir secuencias de comandos del usuario** (Allow User Scripts). Sin ese permiso el script no aparece.
+3. Abre [este enlace](https://github.com/diegustmh-coder/rox-multi-lyrics/raw/main/extras/musixmatch-guardar-lrc.user.js) y pulsa **Instalar**. Si solo ves el código, cópialo todo, crea un script nuevo en Tampermonkey, pégalo y guarda con Ctrl+S.
+
+### Descargar una letra
+
+1. En Multi Lyrics, abre **Sin encontrar** (Not found), haz clic derecho en la canción y elige **Buscar en Musixmatch**. Busca su título y artista. Pulsa el botón del aviso.
+2. En la web, abre la canción correcta. Abajo a la derecha sale un cuadro con el número de líneas y la duración.
+3. **Compara la duración con la de tu archivo.** Si no coincide, es otra versión y la letra irá desfasada.
+4. Pulsa **Descargar .lrc**. Si el cuadro pide reproducir la canción, inicia sesión y dale a reproducir.
+5. Pon el archivo en la carpeta de la canción, con el mismo nombre que ella: `Artista - Título.mp3` y `Artista - Título.lrc`.
+6. Abre de nuevo Multi Lyrics: la canción pasa sola a **Ya tienen letra**.
+
+El script lee solo la canción que tienes abierta, y no descarga en masa. Si Musixmatch cambia su página puede dejar de funcionar. Las letras tienen derechos de autor: revisa las condiciones de Musixmatch, úsalas solo para ti y no las publiques.
 
 ## Conviene saber
 

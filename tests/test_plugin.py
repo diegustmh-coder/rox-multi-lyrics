@@ -333,9 +333,6 @@ class Panel(unittest.TestCase):
         self.assertEqual(self.nodes("dir:" + os.path.dirname(self.song))[0]["flags"], ["lookup"])
         link = main.search({"query": "nadie & nada"})["notice"]["link"]["url"]
         self.assertTrue(link.endswith("query=nadie+%26+nada"))
-        self.assertIn("query=Hosanna", main.action({"action": "musixmatch_name", "params": {"song": " Hosanna "}})["link"]["url"])
-        with self.assertRaises(main.Failure):
-            main.action({"action": "musixmatch_name", "params": {}})
 
     def test_folder_to_saved_lyrics(self):
         main.keep(folders=[self.root])
@@ -368,7 +365,7 @@ class Panel(unittest.TestCase):
         listed = self.nodes("kind:unsure")[0]
         self.assertEqual(listed["flags"], ["unsure", "lookup"])
         main.action({"action": "save", "items": [self.nodes(listed["id"])[0]["id"]]})
-        self.assertEqual((self.nodes("kind:unsure"), len(self.nodes("kind:saved"))), ([], 1))
+        self.assertEqual((self.nodes("kind:unsure"), len(self.nodes("kind:had"))), ([], 1))
 
     def test_a_song_without_lyrics_can_be_heard(self):
         row = {"file": os.path.relpath(self.song, self.root), "result": "none", "detail": ""}
@@ -385,6 +382,57 @@ class Panel(unittest.TestCase):
         for bad in (os.path.join(tempfile.mkdtemp(), "x.mp3"), self.song[:-4] + ".txt"):
             with self.assertRaises(main.Failure):
                 main.open_stream({"key": "file:" + bad})
+
+    def test_saved_lyrics_are_shown_and_handed_to_rox(self):
+        main.keep(folders=[self.root])
+        rows = [{"file": os.path.relpath(self.song, self.root), "result": "none", "detail": ""}]
+        settings.write(os.path.join(self.data, "reports", "last.json"), {"when": "w", "options": {"folder": self.root}, "songs": rows})
+        before = main.browse({"node": "kind:none"})["entries"][0]["track"]["key"]
+        self.assertIsNone(main.own_lyrics({"key": before}))
+        main.state["panel_asked"] = False
+        text = "[00:01.00]uno\n[00:02.00]dos\n[00:03.00]tres\n[00:04.00]cuatro\n"
+        with open(self.song[:-4] + ".lrc", "w", encoding="utf-8") as f:
+            f.write(text)
+        # A sheet the user put there by hand counts, without another search.
+        self.assertEqual(self.nodes("kind:none"), [])
+        listed = main.browse({"node": "kind:had"})
+        self.assertIn("Proveedores", listed["notice"]["text"])
+        self.assertEqual(listed["entries"][0]["node"]["subtitle"], "letra sincronizada")
+        heard = main.browse({"node": listed["entries"][0]["node"]["id"]})["entries"][0]["track"]["key"]
+        self.assertEqual(main.own_lyrics({"key": heard})["text"], text)
+        self.assertNotIn("Proveedores", main.browse({"node": "kind:had"})["notice"]["text"])
+        for how in ("saved", "embedded", "had"):
+            rows[0]["result"] = how
+            settings.write(os.path.join(self.data, "reports", "last.json"), {"when": "w", "options": {"folder": self.root}, "songs": rows})
+            self.assertEqual([x["id"] for x in self.nodes(None) if x["id"].startswith("kind:")], ["kind:had"])
+        def fail(*a, **k):
+            return [], {x.name: "down" for x in main.state["finder"].sources}
+        ask, main.state["finder"].find = main.state["finder"].find, fail
+        main.state["found"].clear()
+        page = main.browse({"node": "song:" + self.song})["entries"]
+        key = page[0]["track"]["key"]
+        self.assertNotEqual(key, before)
+        for old in (key, before, "file:" + self.song):
+            self.assertEqual(main.own_lyrics({"key": old}), {"text": text, "synced": True})
+        self.assertIsNone(main.own_lyrics({"key": "clip:0|9|x|0|00000000"}))
+        self.assertEqual(main.lyrics({"title": "1:22  a line", "artist": "x"}), {"candidates": []})
+        self.assertEqual(len(page), 2)
+        mine = page[1]["node"]
+        self.assertEqual(mine["title"], "Tu letra guardada")
+        self.assertGreaterEqual(len(main.browse({"node": mine["id"]})["entries"]), 4)
+        self.assertIn("ya está guardada", main.action({"action": "save", "items": [mine["id"]]})["message"])
+        main.state["finder"].find = ask
+        others = self.nodes("song:" + self.song)
+        self.assertEqual([x["flags"] for x in others], [[], ["sheet"], ["sheet"]])
+        main.action({"action": "save", "items": [others[2]["id"]]})
+        self.assertNotEqual(main.browse({"node": "song:" + self.song})["entries"][0]["track"]["key"], key)
+        # The one just saved isn't listed twice.
+        self.assertEqual(len(self.nodes("song:" + self.song)), 2)
+        os.remove(self.song[:-4] + ".lrc")
+        with self.assertRaises(main.Failure):
+            main.browse({"node": mine["id"]})
+        with self.assertRaises(main.Failure):
+            main.own_lyrics({"key": "file:" + os.path.join(tempfile.mkdtemp(), "x.mp3")})
 
     def test_search(self):
         self.assertIn("carpeta", main.search({"query": "living"})["notice"]["text"])

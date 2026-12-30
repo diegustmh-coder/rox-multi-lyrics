@@ -49,7 +49,42 @@ On Linux or macOS, or if the copy fails, ask the user to open Settings > Plugins
 1. In rox: Settings > Plugins, turn on **Enable Plugins**.
 2. Switch on **Multi Lyrics** and confirm the card.
 3. Turn on its **Lyrics** switch, so its results show in Find Lyrics.
-4. Open the panel: Window > New Window from Panel > Plugins > Multi Lyrics. Avoid adding it to the main window from the Panels menu: that made rox 2.5.2 close on Windows.
+4. In Settings > Providers, under Lyrics, turn on **Look Up When a Track Starts**. Without it rox's Lyrics panel says "No lyrics" for songs played from Multi Lyrics, even with a `.lrc` beside them. Tell the user that rox then also looks up lyrics by itself for library songs without any.
+5. Open the panel: Window > New Window from Panel > Plugins > Multi Lyrics. Avoid adding it to the main window from the Panels menu: that made rox 2.5.2 close on Windows.
+
+### Optional: put the panel in a tab
+
+Only if the user wants it beside Library and Playlists. It edits rox's saved layout, so ask first, and have the user close rox: it writes that file when it closes. The script keeps a copy of the old layout.
+
+```python
+import json, os, shutil, time
+path = os.path.join(os.environ["APPDATA"], "rox", "workspace.json")  # Windows
+layout = json.load(open(path, encoding="utf-8"))
+tab = {"panel_name": "source browser", "children": [],
+       "info": {"panel": {"source": "plugin:multi-lyrics", "home": True, "notice": False}}}
+
+def tabs(o):
+    """The tab group that holds the library."""
+    if isinstance(o, dict):
+        kids = o.get("children") or []
+        if o.get("panel_name") == "TabPanel" and any(k.get("panel_name") == "library" for k in kids):
+            return kids
+        o = list(o.values())
+    for x in o if isinstance(o, list) else []:
+        if (found := tabs(x)) is not None:
+            return found
+
+group = tabs(layout)
+if group is None or "plugin:multi-lyrics" in json.dumps(group):
+    print("nothing to change")
+else:
+    shutil.copy2(path, path + time.strftime(".before-multi-lyrics-%H%M%S"))
+    group.append(tab)
+    json.dump(layout, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    print("tab added")
+```
+
+If rox doesn't open well afterwards, put the copy back.
 
 ## 5. Check that it works
 
@@ -68,6 +103,8 @@ Repeat steps 2 and 3. rox switches the plugin off because its files changed, and
 | It doesn't start | Check that Python is on the PATH, then restart rox. |
 | Find Lyrics doesn't show Multi Lyrics | Turn on the plugin's Lyrics switch. |
 | Another song cuts in while hearing lines | Press **Play** at the top of the lyrics to replace the queue. |
+| The Lyrics panel says "No lyrics" | Turn on **Look Up When a Track Starts** in Settings > Providers and the plugin's Lyrics switch, then play the song again and wait 3 seconds. |
+| A song is under Not found | Its lyrics may be on Musixmatch: see the README. |
 | A service fails | Try later, or turn it off in **Order of the services...**. |
 
 ## Working on the code

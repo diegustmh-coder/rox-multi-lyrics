@@ -1,7 +1,7 @@
 {
   "id": "multi-lyrics",
   "name": "Multi Lyrics",
-  "version": "1.7.0",
+  "version": "1.10.1",
   "api": 1,
   "entry": {
     "script": {
@@ -17,6 +17,7 @@
   "capabilities": {
     "source": {
       "label": "Multi Lyrics",
+      "lyrics": true,
       "actions": [
         {
           "id": "scan",
@@ -102,23 +103,6 @@
             "track"
           ],
           "when": "sheet"
-        },
-        {
-          "id": "musixmatch_name",
-          "label": "Search Musixmatch for a song...",
-          "on": [
-            "source"
-          ],
-          "params": {
-            "type": "object",
-            "properties": {
-              "song": {
-                "type": "string",
-                "title": "Song and artist",
-                "description": "Opens Musixmatch in your browser. It doesn't let other programs download its lyrics, so it can't be one of the services in the order."
-              }
-            }
-          }
         },
         {
           "id": "musixmatch",
@@ -223,15 +207,6 @@
         },
         "musixmatch": {
           "label": "Buscar en Musixmatch"
-        },
-        "musixmatch_name": {
-          "label": "Buscar una canción en Musixmatch...",
-          "params": {
-            "song": {
-              "title": "Canción y artista",
-              "description": "Abre Musixmatch en tu navegador. No permite que otros programas descarguen sus letras, así que no puede estar en el orden de los motores."
-            }
-          }
         }
       }
     }

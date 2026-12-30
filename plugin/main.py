@@ -20,12 +20,15 @@ from ml.match import Query, fold  # noqa: E402
 from ml.sources import NAMES, Finder, musixmatch_page  # noqa: E402
 from ml.words import say  # noqa: E402
 
-VERSION = "1.7.0"
+VERSION = "1.10.1"
 MAX_LYRICS = 256 * 1024
 MAX_LINE = 900 * 1024
 PAGE = 300
 PLACES = ("first", "second", "third", "fourth")
-KINDS = ("unsure", "none", "failed", "saved", "embedded", "had")
+KINDS = ("unsure", "none", "failed", "had")
+
+
+LINE = re.compile(r"\d+:\d\d  ")
 
 
 class Failure(Exception):
@@ -34,7 +37,7 @@ class Failure(Exception):
         self.code = code
 
 
-state = {"finder": None, "config": {}, "data_dir": "", "locale": "", "features": [], "jobs": {}, "next": 0, "settings": {}, "found": {}, "heard": ""}
+state = {"finder": None, "config": {}, "data_dir": "", "locale": "", "features": [], "jobs": {}, "next": 0, "settings": {}, "found": {}, "heard": "", "panel_asked": False}
 cuts = clips.Clips()
 out_lock, jobs_lock = threading.Lock(), threading.Lock()
 # One guards the lyrics held for a song, the other a choice being saved.
@@ -81,7 +84,8 @@ def keep(**changes):
 
 def lyrics(params):
     title, artist = str(params.get("title") or "").strip(), str(params.get("artist") or "").strip()
-    if not title or not artist:
+    # One line of a sheet isn't a song anybody could look up.
+    if not title or not artist or LINE.match(title):
         return {"candidates": []}
     query = Query(title, artist, str(params.get("album") or ""), params.get("duration_secs"))
     found, errors = state["finder"].find(query)
@@ -119,8 +123,9 @@ def last_report():
 
 # The panel. A node's id says what it is: "dir:<path>", "song:<path>", "kind:<result>", and
 # "sheet:<path>|<n>|<text's hash>" for one of the lyrics found for a song. A track's key is
-# "clip:<start>|<end>|<sheet>", a line of a sheet to play, "whole:<sheet>", or "file:<path>", the
-# song by itself.
+# "clip:<start>|<end>|<sheet>", a line of a sheet to play, "whole:<sheet>", or "file:<mark>|<path>",
+# the song by itself. The mark changes with the .lrc, so rox never shows an old copy of it. A sheet
+# whose <n> is "mine" is the .lrc beside the song.
 
 
 def node(id, title, subtitle="", kind="playlist", flags=()):
@@ -160,17 +165,45 @@ def clock(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02}" if seconds else ""
 
 
+def saved_text(path):
+    """The .lrc beside the song, or "" when there is none."""
+    try:
+        with open(os.path.splitext(path)[0] + ".lrc", encoding="utf-8-sig", errors="replace") as f:
+            return f.read(MAX_LYRICS)
+    except OSError:
+        return ""
+
+
+def has_lyrics(path):
+    text = saved_text(path)
+    return tr("has_synced" if lrc.synced(text) else "has_plain" if text.strip() else "has_none")
+
+
+def results():
+    """The last search's songs, put right with the .lrc files there are now. However a song got
+    its lyrics, it counts as one that has them."""
+    report = last_report()
+    if not report:
+        return "", []
+    root, rows = report["options"]["folder"], []
+    for row in report["songs"]:
+        path, result = os.path.join(root, row["file"]), row["result"]
+        if not os.path.isfile(path):
+            continue
+        if result in ("unsure", "none", "failed"):
+            if lrc.synced(saved_text(path)):
+                row = {**row, "result": "had"}
+        elif report["options"].get("dry_run") or saved_text(path).strip():
+            row = {**row, "result": "had"}
+        else:
+            row = {**row, "result": "none"}
+        rows.append(row)
+    return root, rows
+
+
 def song_node(path, under="", report=None):
     row, flags = (report or {}).get(os.path.normcase(path)), ["lookup"]
-    if row and row["result"] == "unsure":
-        about = tr("kind_unsure")
-    else:
-        try:
-            with open(os.path.splitext(path)[0] + ".lrc", encoding="utf-8-sig", errors="replace") as f:
-                held = lrc.synced(f.read())
-            about, flags = tr("has_synced" if held else "has_plain"), flags
-        except OSError:
-            about = tr("has_none")
+    about = tr("kind_unsure") if row and row["result"] == "unsure" else has_lyrics(path)
     return node("song:" + path, os.path.splitext(os.path.basename(path))[0], " · ".join(x for x in (under, about) if x), flags=flags)
 
 
@@ -181,10 +214,8 @@ def musixmatch(path):
 
 
 def report_rows():
-    report = last_report()
-    if not report:
-        return {}
-    return {os.path.normcase(os.path.join(report["options"]["folder"], r["file"])): r for r in report["songs"]}
+    root, rows = results()
+    return {os.path.normcase(os.path.join(root, r["file"])): r for r in rows}
 
 
 def is_song(name):
@@ -206,20 +237,23 @@ def browse(params):
         more = start + PAGE
         return answer_page(entries, tr("dir_help"), str(more) if more < len(both) else None)
     if kind == "kind":
-        report = last_report()
-        rows = [r for r in (report or {}).get("songs", []) if r["result"] == rest]
+        root, rows = results()
+        rows = [r for r in rows if r["result"] == rest]
         entries = []
         for row in rows[start:start + PAGE]:
             why = ", ".join(tr("why_" + w) for w in (row.get("doubts") or "").split(",") if w)
             match = f"{row['source']}: {row['artist']} - {row['title']}" if row.get("source") else row["detail"]
-            path = os.path.join(report["options"]["folder"], row["file"])
+            path = os.path.join(root, row["file"])
             if rest == "none":
-                entries.append(whole_song(path, os.path.splitext(row["file"])[0]))
+                entries.append(whole_song(path))
                 continue
-            entries.append(node("song:" + path, row["file"], " · ".join(x for x in (match, why) if x),
-                                flags={"unsure": ["unsure", "lookup"], "none": ["lookup"]}.get(rest, ["lookup"])))
+            if rest == "had":
+                match, why = has_lyrics(path), ""
+            entries.append(node("song:" + path, os.path.splitext(row["file"])[0], " · ".join(x for x in (match, why) if x),
+                                flags=["unsure", "lookup"] if rest == "unsure" else ["lookup"]))
         more = start + PAGE
-        return answer_page(entries, tr(rest + "_help") if rest in ("unsure", "none") else "", str(more) if more < len(rows) else None)
+        said = {"unsure": tr("unsure_help"), "none": tr("none_help"), "had": tr("had_help") + panel_hint()}.get(rest, "")
+        return answer_page(entries, said, str(more) if more < len(rows) else None)
     if kind == "now":
         return now_page()
     if kind == "song":
@@ -231,14 +265,34 @@ def browse(params):
     return roots()
 
 
+def panel_hint():
+    """rox asks for a playing song's lyrics only with a switch of its own on. Until it has asked
+    once, say where that is."""
+    return "" if state["panel_asked"] else " " + tr("panel_off")
+
+
 def song_page(rest, about=""):
-    found = choices(rest)
-    entries = []
+    """The song, the lyrics it has, and every other sheet the services find, to compare or swap."""
+    home_of(rest)
+    text, entries = saved_text(rest), [whole_song(rest)]
+    held = lrc.synced(text)
+    if held:
+        entries.append(node(sheet_id(rest, "mine", {"text": text}), tr("mine"), opening(text)))
+    try:
+        found = choices(rest)
+    except Failure:
+        # Without the services, the lyrics it has are still worth showing.
+        if not held:
+            raise
+        found = []
     for n, c in enumerate(found):
+        if held and c["text"].strip() == text.strip():
+            continue
         why = ", ".join(tr("why_" + w) for w in c["doubts"].split(",") if w) or tr("fits")
         entries.append(node(sheet_id(rest, n, c), f"{c['source']}: {c['artist']} - {c['title']}",
                             " · ".join(x for x in (clock(c["seconds"]), why, opening(c["text"])) if x), flags=["sheet"]))
-    return answer_page([whole_song(rest, tr("listen"))] + entries, about + tr("song_help" if entries else "song_none"), link=musixmatch(rest))
+    said = tr("mine_help") + panel_hint() if held else tr("song_help" if found else "song_none")
+    return answer_page(entries, about + said, link=musixmatch(rest))
 
 
 def now_page():
@@ -251,7 +305,7 @@ def now_page():
     if not song:
         return answer_page([], tr("now_nothing"))
     # A line of a sheet is playing, so the song is the one that line was cut from.
-    path = state["heard"] if re.match(r"\d+:\d\d  ", song["title"]) and state["heard"] else song_file(song)
+    path = state["heard"] if LINE.match(song["title"]) and state["heard"] else song_file(song)
     if path:
         held = tags.read(path)
         return song_page(path, f"{held['artist']} - {held['title']}. ")
@@ -280,7 +334,7 @@ def sheet_page(rest):
     lines = [x for x in lrc.parse(sheet["text"]) if x.text.strip()][:400]
     song = tags.read(path)
     if not lines or not cuts.map(path):
-        entries = [track("whole:" + rest, tr("listen"), song, song["duration"] or 0)]
+        entries = [track("whole:" + rest, song["title"] or tr("listen"), song, song["duration"] or 0)]
         entries += [node(f"line:{n}", x.text, clock(x.ms / 1000) or "0:00") for n, x in enumerate(lines)]
         return answer_page(entries, tr("whole_help"))
     end = int((song["duration"] or lines[-1].ms / 1000 + 10) * 1000)
@@ -298,9 +352,33 @@ def sheet_page(rest):
     ], tr("sheet_help"))
 
 
-def whole_song(path, title):
-    song = tags.read(path)
-    return track("file:" + path, title, song, song["duration"] or 0, "lookup")
+def whole_song(path):
+    song, text = tags.read(path), saved_text(path)
+    title = song["title"] or os.path.splitext(os.path.basename(path))[0]
+    return track(f"file:{zlib.crc32(text.encode()):08x}|{path}", title, song, song["duration"] or 0, "lookup")
+
+
+def file_of(rest):
+    """The path in a "file:" key. Before 1.8 those had no mark."""
+    mark, _, path = rest.partition("|")
+    return path if path and re.fullmatch(r"[0-9a-f]{8}", mark) else rest
+
+
+def own_lyrics(params):
+    """What rox's Lyrics panel shows for a song played from here: rox can't see the .lrc beside it."""
+    state["panel_asked"] = True
+    kind, _, rest = str(params.get("key") or "").partition(":")
+    if kind == "whole":
+        text = sheet_of(rest)[1]["text"]
+    elif kind == "file":
+        path = file_of(rest)
+        home_of(path)
+        text = saved_text(path)
+    else:
+        return None
+    if not text.strip() or len(text.encode("utf-8")) > MAX_LYRICS:
+        return None
+    return {"text": text, "synced": lrc.synced(text)}
 
 
 def track(key, title, song, seconds, flag="sheet"):
@@ -317,7 +395,7 @@ def open_stream(params):
         start, end, rest = rest.split("|", 2)
     elif kind not in ("whole", "file"):
         raise Failure(tr("moved"))
-    path = rest if kind == "file" else rest.rsplit("|", 2)[0]
+    path = file_of(rest) if kind == "file" else rest.rsplit("|", 2)[0]
     home_of(path)
     if not is_song(path):
         raise Failure(tr("outside"))
@@ -341,8 +419,8 @@ def read_stream(params):
 
 
 def roots():
-    report, entries = last_report(), []
-    counts = [(k, sum(1 for r in report["songs"] if r["result"] == k)) for k in KINDS] if report else []
+    rows, entries = results()[1], []
+    counts = [(k, sum(1 for r in rows if r["result"] == k)) for k in KINDS]
     if any(n for _, n in counts):
         entries += section("last_section")
         entries += [node("kind:" + k, tr("kind_" + k), str(n)) for k, n in counts if n]
@@ -413,6 +491,12 @@ def choices(path):
 
 def sheet_of(rest):
     path, n, mark = rest.rsplit("|", 2)
+    if n == "mine":
+        home_of(path)
+        held = {"text": saved_text(path)}
+        if sheet_id(path, n, held) == "sheet:" + rest:
+            return path, held
+        raise Failure(tr("moved"))
     found = choices(path)
     # A list looked up again may have another order, so the text has to be the one shown.
     if int(n) < len(found) and sheet_id(path, n, found[int(n)]) == "sheet:" + rest:
@@ -456,14 +540,11 @@ def action(params):
     if name == "musixmatch":
         if len(items) != 1 or not items[0].startswith(("song:", "file:")):
             raise Failure(tr("one_song"))
-        home_of(items[0][5:])
-        return {"message": tr("look_there"), "link": musixmatch(items[0][5:])}
-
-    if name == "musixmatch_name":
-        wanted = str(given.get("song") or "").strip()[:200]
-        if not wanted:
-            raise Failure(tr("no_name"))
-        return {"message": tr("look_there"), "link": {"url": musixmatch_page(wanted, ""), "label": tr("musixmatch")}}
+        path = file_of(items[0][5:]) if items[0].startswith("file:") else items[0][5:]
+        home_of(path)
+        song = tags.read(path)
+        name = " - ".join(x for x in (song["artist"], song["title"]) if x) or os.path.basename(path)
+        return {"message": tr("look_there", song=name), "link": musixmatch(path)}
 
     if name == "forget":
         gone = [i[4:] for i in items if i.startswith("dir:")]
@@ -478,6 +559,8 @@ def action(params):
             raise Failure(tr("one_sheet"))
         with save_lock:
             path, sheet = sheet_of(picked.pop())
+            if "source" not in sheet:
+                return {"message": tr("saved_already")}
             folder.write_lrc(path, sheet["text"], home_of(path), state["data_dir"], time.strftime("%Y-%m-%d %H-%M-%S"))
             settle(path, result="saved", source=sheet["source"], artist=sheet["artist"], title=sheet["title"], doubts="", detail="")
         return {"message": tr("saved_one", song=os.path.splitext(os.path.basename(path))[0]), "flags": {item: [] for item in items}}
@@ -552,6 +635,7 @@ def cancel(params):
 METHODS = {
     "hello": hello,
     "provider.lyrics": lyrics,
+    "source.lyrics": own_lyrics,
     "source.browse": browse,
     "source.search": search,
     "source.options": options,
