@@ -91,7 +91,7 @@ El plugin no consulta Musixmatch: solo te abre su búsqueda. Para guardar una le
 
 ### Descargar una letra
 
-1. En Multi Lyrics, abre **Sin encontrar** (Not found), haz clic derecho en la canción y elige **Buscar en Musixmatch**. Busca su título y artista. Pulsa el botón del aviso.
+1. En Multi Lyrics, abre **Sin encontrar** (Not found), haz clic derecho en la canción y elige **Buscar en Musixmatch**. Busca su título y artista. Pulsa **Abrir enlace** (Open Link) en el aviso. Para cambiar antes la búsqueda, elige **Editar la búsqueda y abrir Musixmatch...**: escoge otro artista o título, o escribe la tuya.
 2. En la web, abre la canción correcta. Abajo a la derecha sale un cuadro con el número de líneas y la duración.
 3. **Compara la duración con la de tu archivo.** Si no coincide, es otra versión y la letra irá desfasada.
 4. Pulsa **Descargar .lrc**. Si el cuadro pide reproducir la canción, inicia sesión y dale a reproducir.

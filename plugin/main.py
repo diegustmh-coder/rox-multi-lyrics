@@ -15,12 +15,12 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ml import clips, folder, lrc, pick, playing, settings, tags  # noqa: E402
+from ml import clips, folder, lrc, match, pick, playing, settings, tags  # noqa: E402
 from ml.match import Query, fold  # noqa: E402
-from ml.sources import NAMES, Finder, musixmatch_page  # noqa: E402
+from ml.sources import NAMES, Finder, musixmatch_page, musixmatch_words  # noqa: E402
 from ml.words import say  # noqa: E402
 
-VERSION = "1.10.2"
+VERSION = "1.11.0"
 MAX_LYRICS = 256 * 1024
 MAX_LINE = 900 * 1024
 PAGE = 300
@@ -211,6 +211,29 @@ def musixmatch(path):
     song = tags.read(path)
     name = os.path.splitext(os.path.basename(path))[0]
     return {"url": musixmatch_page(song["title"] or name, song["artist"]), "label": tr("musixmatch")}
+
+
+def one_song(items):
+    if len(items) != 1 or not items[0].startswith(("song:", "file:")):
+        raise Failure(tr("one_song"))
+    path = file_of(items[0][5:]) if items[0].startswith("file:") else items[0][5:]
+    home_of(path)
+    return path
+
+
+def search_choices(path):
+    """What the search dialog offers: the artist and the title as the plain search has them, then other ways to write them."""
+    song = tags.read(path)
+    name = os.path.splitext(os.path.basename(path))[0]
+    title, artist = song["title"] or name, song["artist"]
+    short, inside = match.bare(title), match.BRACKET.sub("", title).strip()
+    pieces = [p.strip() for p in re.split(r"\s*/\s*|\s+-\s+", short)]
+    people = [p.strip() for p in match.SPLIT.split(artist)]
+
+    def each(texts):
+        return list(dict.fromkeys(" ".join(x.split())[:200] for x in texts if x.strip()))[:30]
+
+    return {"artist": each([match.lead(artist), artist, *people]) + ["-"], "title": each([short, inside, *pieces, title, name])}
 
 
 def report_rows():
@@ -538,14 +561,19 @@ def action(params):
         return {"job": start_scan(dict(given), path)}
 
     if name == "musixmatch":
-        if len(items) != 1 or not items[0].startswith(("song:", "file:")):
-            raise Failure(tr("one_song"))
-        path = file_of(items[0][5:]) if items[0].startswith("file:") else items[0][5:]
-        home_of(path)
+        path = one_song(items)
         song = tags.read(path)
         name = " - ".join(x for x in (song["artist"], song["title"]) if x) or os.path.basename(path)
         # An action's link is a bare address. Only a notice's has a label.
         return {"message": tr("look_there", song=name), "link": musixmatch(path)["url"]}
+
+    if name == "musixmatch_edit":
+        choices = search_choices(one_song(items))
+        # Without a list to pick from, a field can come back empty.
+        artist, title = (str(given.get(k) or "").strip() or choices[k][0] for k in ("artist", "title"))
+        words = str(given.get("words") or "").strip() or f"{'' if artist == '-' else artist} {title}"
+        words = " ".join(words.split())[:200]
+        return {"message": tr("look_there", song=words), "link": musixmatch_words(words)}
 
     if name == "forget":
         gone = [i[4:] for i in items if i.startswith("dir:")]
@@ -576,7 +604,10 @@ def action(params):
 
 
 def options(params):
-    """The order dialog's lists. rox picks the first option, so each starts with what's there now."""
+    """The dialogs' lists. rox picks the first option, so each starts with what's there now."""
+    if params.get("action") == "musixmatch_edit" and params.get("field") in ("artist", "title"):
+        found = search_choices(one_song(params.get("items") or []))[params["field"]]
+        return {"options": [{"value": x, "label": tr("no_artist") if x == "-" else x} for x in found]}
     if params.get("action") != "order" or params.get("field") not in PLACES:
         raise Failure("unknown field")
     kept = state["settings"]

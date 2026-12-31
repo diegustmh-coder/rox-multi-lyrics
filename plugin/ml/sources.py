@@ -81,7 +81,11 @@ class Source:
 
 def musixmatch_page(title, artist):
     """Musixmatch's own search page, for the user to open. The plugin never asks Musixmatch."""
-    return "https://www.musixmatch.com/search?" + urllib.parse.urlencode({"query": f"{lead(artist)} {bare(title)}".strip()})
+    return musixmatch_words(f"{lead(artist)} {bare(title)}")
+
+
+def musixmatch_words(words):
+    return "https://www.musixmatch.com/search?" + urllib.parse.urlencode({"query": " ".join(words.split())[:200]})
 
 
 def text_query(query):

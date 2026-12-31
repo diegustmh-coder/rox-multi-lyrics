@@ -91,7 +91,7 @@ The plugin never asks Musixmatch: it only opens its search for you. To save lyri
 
 ### Download lyrics
 
-1. In Multi Lyrics, open **Not found**, right-click the song and pick **Search Musixmatch**. It searches for the song's title and artist. Press the button in the message.
+1. In Multi Lyrics, open **Not found**, right-click the song and pick **Search Musixmatch**. It searches for the song's title and artist. Press **Open Link** in the message. To change the search first, pick **Edit the search, then Musixmatch...**: choose another artist or title, or type your own.
 2. On the site, open the right song. A box at the bottom right shows the number of lines and the length.
 3. **Compare the length with your file's.** If they differ, it's another version and the lyrics will be out of time.
 4. Press **Descargar .lrc** (Download). If the box says "Dale a reproducir", sign in and press play.

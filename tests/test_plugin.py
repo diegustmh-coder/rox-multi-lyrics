@@ -334,6 +334,29 @@ class Panel(unittest.TestCase):
         link = main.search({"query": "nadie & nada"})["notice"]["link"]["url"]
         self.assertTrue(link.endswith("query=nadie+%26+nada"))
 
+    def test_musixmatch_search_can_be_edited(self):
+        main.keep(folders=[self.root])
+        item = self.nodes("dir:" + os.path.dirname(self.song))[0]["id"]
+        song = {"title": "Lord I Need You (feat. Matt Maher) [Songs from Home]", "artist": "Phil Wickham, Matt Maher", "album": "", "duration": 200.0, "lyrics": []}
+
+        def values(field):
+            return [o["value"] for o in main.options({"action": "musixmatch_edit", "field": field, "items": [item]})["options"]]
+
+        def link(**given):
+            return main.action({"action": "musixmatch_edit", "items": [item], "params": given})["link"]
+
+        with mock.patch.object(main.tags, "read", return_value=song):
+            self.assertEqual(values("artist"), ["Phil Wickham", "Phil Wickham, Matt Maher", "Matt Maher", "-"])
+            self.assertEqual(values("title")[0], "Lord I Need You")
+            self.assertIn(song["title"], values("title"))
+            plain = main.action({"action": "musixmatch", "items": [item]})["link"]
+            self.assertEqual(link(artist=values("artist")[0], title=values("title")[0], words=""), plain)
+            self.assertEqual(link(), plain)
+            self.assertTrue(link(artist="-", title="Lord I Need You").endswith("query=Lord+I+Need+You"))
+            self.assertTrue(link(artist="Phil Wickham", title="x", words=" Matt  Maher ").endswith("query=Matt+Maher"))
+        with self.assertRaises(main.Failure):
+            main.options({"action": "musixmatch_edit", "field": "title", "items": [item, item]})
+
     def test_folder_to_saved_lyrics(self):
         main.keep(folders=[self.root])
         top = self.nodes(None)

@@ -1,7 +1,7 @@
 {
   "id": "multi-lyrics",
   "name": "Multi Lyrics",
-  "version": "1.10.2",
+  "version": "1.11.0",
   "api": 1,
   "entry": {
     "script": {
@@ -114,6 +114,35 @@
           "when": "lookup"
         },
         {
+          "id": "musixmatch_edit",
+          "label": "Edit the search, then Musixmatch...",
+          "on": [
+            "node",
+            "track"
+          ],
+          "when": "lookup",
+          "params": {
+            "type": "object",
+            "properties": {
+              "artist": {
+                "type": "string",
+                "format": "options",
+                "title": "Artist"
+              },
+              "title": {
+                "type": "string",
+                "format": "options",
+                "title": "Title"
+              },
+              "words": {
+                "type": "string",
+                "title": "Or type your own search",
+                "description": "Leave it empty to use the artist and title above. What you type here replaces both."
+              }
+            }
+          }
+        },
+        {
           "id": "reject",
           "label": "None of the lyrics is right",
           "on": [
@@ -207,6 +236,21 @@
         },
         "musixmatch": {
           "label": "Buscar en Musixmatch"
+        },
+        "musixmatch_edit": {
+          "label": "Editar la búsqueda y abrir Musixmatch...",
+          "params": {
+            "artist": {
+              "title": "Artista"
+            },
+            "title": {
+              "title": "Título"
+            },
+            "words": {
+              "title": "O escribe tu propia búsqueda",
+              "description": "Déjalo vacío para usar el artista y el título de arriba. Lo que escribas aquí reemplaza a los dos."
+            }
+          }
         }
       }
     }
