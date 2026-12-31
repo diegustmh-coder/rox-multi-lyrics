@@ -320,7 +320,7 @@ class Panel(unittest.TestCase):
         listed = self.nodes("dir:" + os.path.dirname(self.song))[0]
         self.assertEqual(listed["flags"], ["lookup"])
         said = main.action({"action": "musixmatch", "items": [listed["id"]]})
-        self.assertRegex(said["link"]["url"], r"^https://www\.musixmatch\.com/search\?query=.*Living\+Hope")
+        self.assertRegex(said["link"], r"^https://www\.musixmatch\.com/search\?query=.*Living\+Hope")
         with self.assertRaises(main.Failure):
             main.action({"action": "musixmatch", "items": ["song:" + os.path.join(tempfile.mkdtemp(), "x.mp3")]})
         song = {"title": "Canción & más", "artist": "Marcos Witt", "album": "", "duration": 200.0, "lyrics": []}
@@ -372,7 +372,7 @@ class Panel(unittest.TestCase):
         settings.write(os.path.join(self.data, "reports", "last.json"), {"when": "w", "options": {"folder": self.root}, "songs": [row]})
         got = main.browse({"node": "kind:none"})["entries"][0]["track"]
         self.assertEqual(got["flags"], ["lookup"])
-        self.assertIn("musixmatch.com", main.action({"action": "musixmatch", "items": [got["key"]]})["link"]["url"])
+        self.assertIn("musixmatch.com", main.action({"action": "musixmatch", "items": [got["key"]]})["link"])
         main.state["finder"].find = lambda q, *a, **k: ([], {})
         self.assertEqual(main.browse({"node": "song:" + self.song})["entries"][0]["track"]["key"], got["key"])
         heard = main.open_stream({"key": got["key"]})

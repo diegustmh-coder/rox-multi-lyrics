@@ -20,7 +20,7 @@ from ml.match import Query, fold  # noqa: E402
 from ml.sources import NAMES, Finder, musixmatch_page  # noqa: E402
 from ml.words import say  # noqa: E402
 
-VERSION = "1.10.1"
+VERSION = "1.10.2"
 MAX_LYRICS = 256 * 1024
 MAX_LINE = 900 * 1024
 PAGE = 300
@@ -544,7 +544,8 @@ def action(params):
         home_of(path)
         song = tags.read(path)
         name = " - ".join(x for x in (song["artist"], song["title"]) if x) or os.path.basename(path)
-        return {"message": tr("look_there", song=name), "link": musixmatch(path)}
+        # An action's link is a bare address. Only a notice's has a label.
+        return {"message": tr("look_there", song=name), "link": musixmatch(path)["url"]}
 
     if name == "forget":
         gone = [i[4:] for i in items if i.startswith("dir:")]
